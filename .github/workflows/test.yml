@@ -1,0 +1,57 @@
+---
+name: Test
+on:
+  push:
+    branches:
+      - '**'
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: action
+      # The action runs in the workspace root, so create a repository there
+      - name: Create a test repository without a Git identity
+        run: |
+          git init --initial-branch main
+          echo /action/ >> .git/info/exclude
+          git -c user.name=test -c user.email=test@example.com commit --allow-empty -m 'feat: initial'
+      - id: version
+        uses: ./action
+      - id: release
+        uses: ./action
+        with:
+          command: conventional
+      - id: nothing
+        uses: ./action
+        with:
+          command: conventional
+      - id: invalid
+        continue-on-error: true
+        uses: ./action
+        with:
+          command: unknown
+      - name: Check results
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          VERSION_RELEASED: ${{ steps.version.outputs.released }}
+          RELEASE: ${{ steps.release.outputs.version }}
+          RELEASE_RELEASED: ${{ steps.release.outputs.released }}
+          NOTHING: ${{ steps.nothing.outputs.version }}
+          NOTHING_RELEASED: ${{ steps.nothing.outputs.released }}
+          INVALID_OUTCOME: ${{ steps.invalid.outcome }}
+        run: |
+          set -x
+          [[ $VERSION == 0.1.0-main.1.* && $VERSION_RELEASED == false ]]
+          [[ $RELEASE == 0.1.0 && $RELEASE_RELEASED == true ]]
+          [[ -z $NOTHING && $NOTHING_RELEASED == false ]]
+          [[ $INVALID_OUTCOME == failure ]]
+          [[ $(git tag) == v0.1.0 ]]
+          [[ $(git for-each-ref --format='%(taggername)' refs/tags/v0.1.0) == 'github-actions[bot]' ]]

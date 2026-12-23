@@ -25,6 +25,7 @@ For what the action does and how to use it (inputs, outputs, configuration, exam
 | `action.yml`                    | Action metadata and the composite action implementation: downloads the `git-semver-release` script, adds it to `PATH`, runs it, and writes the `version` output. |
 | `publish`                       | Bash helper that creates a GitHub release for the current release tag (see below). Used by this repo's own release workflow; not part of the action.            |
 | `.github/workflows/publish.yml` | Runs `publish` on every tag push to create the matching GitHub release.                                                                                          |
+| `.github/workflows/test.yml`    | Runs the action against a throwaway repository on every branch push and pull request. |
 | `README.md`                     | User-facing documentation and examples.                                                                                                                          |
 | `CONTRIBUTING.md`               | This file. `AGENTS.md` symlinks to it.                                                                                                                           |
 
@@ -53,4 +54,4 @@ Releases of this action are cut by maintainers by pushing a SemVer tag (e.g. `v2
 
 Exit codes: `1` — `gh` missing, `2` — `gh` not authenticated, `3` — version lookup failed, `4` — release-tag lookup failed, `5` — release creation failed.
 
-After releasing, update the version pinned in the README examples (e.g. `@v2.0.1`) to the new tag.
+Before tagging, update the version pinned in the README examples (e.g. `@v2.0.1`) to the new tag, and wait for the Test workflow to pass.

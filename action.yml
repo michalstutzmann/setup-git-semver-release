@@ -30,11 +30,15 @@ inputs:
   version:
     description: 'Release tag of michalstutzmann/git-semver-release to install (e.g. v1.0.0), or "latest"'
     required: false
-    default: 'v3.0.0'
+    default: 'v3.1.0'
 outputs:
   version:
-    description: 'The calculated version'
+    description: 'The calculated or released version; empty when conventional finds
+      nothing to release'
     value: ${{ steps.git-semver-release.outputs.version }}
+  released:
+    description: 'true if this step created a release tag, otherwise false'
+    value: ${{ steps.git-semver-release.outputs.released }}
 runs:
   using: 'composite'
   steps:
@@ -77,5 +81,29 @@ runs:
           args+=("$INPUT_MESSAGE")
         fi
 
-        version=$("$install_dir/git-semver-release" "${args[@]}")
+        # Release tags are annotated, so Git needs an identity. Fall back to the
+        # GitHub Actions bot for this command only, never overriding the user's.
+        if [ -z "${GIT_COMMITTER_NAME:-}" ] && ! git config committer.name >/dev/null && ! git config user.name >/dev/null; then
+          export GIT_COMMITTER_NAME='github-actions[bot]'
+        fi
+        if [ -z "${GIT_COMMITTER_EMAIL:-}" ] && ! git config committer.email >/dev/null && ! git config user.email >/dev/null; then
+          export GIT_COMMITTER_EMAIL='41898282+github-actions[bot]@users.noreply.github.com'
+        fi
+
+        status=0
+        version=$("$install_dir/git-semver-release" "${args[@]}") || status=$?
+
+        released=false
+        if [ "$status" -eq 0 ]; then
+          case "$INPUT_COMMAND" in
+            major | minor | patch | conventional) released=true ;;
+          esac
+        elif [ "$INPUT_COMMAND" = "conventional" ] && [ "$status" -eq 9 ]; then
+          # Exit code 9 is reserved for "nothing to release", which is not an error
+          printf '::notice::No releasable commits since the last release\n'
+        else
+          exit "$status"
+        fi
+
         printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
+        printf 'released=%s\n' "$released" >> "$GITHUB_OUTPUT"

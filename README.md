@@ -7,14 +7,14 @@ The action downloads the `git-semver-release` script from the [`michalstutzmann/
 ## Quick start
 
 ```yaml
-- uses: actions/checkout@v4
+- uses: actions/checkout@v6
   with:
     fetch-depth: 0
     fetch-tags: true
     ref: ${{ github.ref }}
 
 - id: semver
-  uses: michalstutzmann/setup-git-semver-release@v3.0.0
+  uses: michalstutzmann/setup-git-semver-release@v3.1.0
 
 - run: echo "Version is ${{ steps.semver.outputs.version }}"
 ```
@@ -33,13 +33,14 @@ The `actions/checkout` settings matter:
 | `push`    | `false`                                       | Push the created tag to `origin`. Only applies to `major`, `minor`, `patch`, and `conventional`.             |
 | `channel` | `''`                                          | Pre-release channel used in the `version` command's pre-release suffix (e.g. `alpha`, `beta`, `rc`). Defaults to the `channel` config key, then the current branch. Ignored by `major`, `minor`, `patch`, and `conventional`, which always create stable tags such as `v1.2.4`. |
 | `message` | `''`                                          | Annotation message for the created tag. Supports the `$version` placeholder. Only valid with `major`, `minor`, `patch`, and `conventional`; setting it with `version` or `release-tag` fails the step. |
-| `version` | `v3.0.0`                                      | Release tag of [`michalstutzmann/git-semver-release`](https://github.com/michalstutzmann/git-semver-release/releases) to install (e.g. `v3.0.0`), or `latest`. This selects which build of the tool to download — it is unrelated to the `version` command and the `version` output. |
+| `version` | `v3.1.0`                                      | Release tag of [`michalstutzmann/git-semver-release`](https://github.com/michalstutzmann/git-semver-release/releases) to install (e.g. `v3.1.0`), or `latest`. This selects which build of the tool to download — it is unrelated to the `version` command and the `version` output. |
 
 ## Outputs
 
 | Name      | Description                                                                                                                                                                                                          |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `version` | The calculated version, without the tag prefix. On a clean release-tagged commit this is a plain `1.2.3`; if the working tree is dirty on a release-tagged commit, the patch level is bumped and the dirty indicator (default `dirty`) is appended via `$dirty_indicator`; on commits after a tag it carries the pre-release suffix, e.g. `1.2.4-main.5.ab12cd3` (channel — the current branch by default — number of commits since the tag, and short SHA, per the default `pre_release_format`). |
+| `released` | `true` if this step created a release tag, otherwise `false`. |
 
 ## Configuration
 
@@ -65,13 +66,13 @@ pre_release_format=$channel$separator$commit_short_sha
 ### Print the current version
 
 ```yaml
-- uses: actions/checkout@v4
+- uses: actions/checkout@v6
   with:
     fetch-depth: 0
     fetch-tags: true
     ref: ${{ github.ref }}
 - id: semver
-  uses: michalstutzmann/setup-git-semver-release@v3.0.0
+  uses: michalstutzmann/setup-git-semver-release@v3.1.0
 - run: echo "${{ steps.semver.outputs.version }}"
 ```
 
@@ -89,12 +90,12 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
           fetch-tags: true
           ref: ${{ github.ref }}
-      - uses: michalstutzmann/setup-git-semver-release@v3.0.0
+      - uses: michalstutzmann/setup-git-semver-release@v3.1.0
         with:
           command: conventional
           push: 'true'
@@ -102,12 +103,24 @@ jobs:
 
 `permissions: contents: write` lets the workflow's `GITHUB_TOKEN` push tags back to the repo.
 
-> **Note:** `conventional` exits with code `9` — failing the step — when there are no releasable commits since the last release (no `feat:`, `fix:`, `perf:`, or breaking-change commits). On a branch where most pushes have nothing to release, add `continue-on-error: true` to the step or gate it on the commit history so the workflow does not fail on every no-op push.
+The tag is created as `github-actions[bot]` unless you configure `user.name` and `user.email` yourself.
+
+When there are no releasable commits since the last release (no `feat:`, `fix:`, `perf:`, or breaking change), the step succeeds without creating a tag. `released` is then `false` and `version` is empty, so gate later steps on `released`:
+
+```yaml
+      - id: semver
+        uses: michalstutzmann/setup-git-semver-release@v3.1.0
+        with:
+          command: conventional
+          push: 'true'
+      - if: steps.semver.outputs.released == 'true'
+        run: echo "Released ${{ steps.semver.outputs.version }}"
+```
 
 ### Bump a specific level with a custom annotation
 
 ```yaml
-- uses: michalstutzmann/setup-git-semver-release@v3.0.0
+- uses: michalstutzmann/setup-git-semver-release@v3.1.0
   with:
     command: minor
     message: 'Release $version'
@@ -118,7 +131,7 @@ jobs:
 
 ```yaml
 - id: semver
-  uses: michalstutzmann/setup-git-semver-release@v3.0.0
+  uses: michalstutzmann/setup-git-semver-release@v3.1.0
   with:
     channel: rc
 - run: echo "${{ steps.semver.outputs.version }}"
@@ -129,11 +142,15 @@ On commits after the latest release this prints a version like `1.2.4-rc.5.ab12c
 ### Pin to a specific `git-semver-release` version
 
 ```yaml
-- uses: michalstutzmann/setup-git-semver-release@v3.0.0
+- uses: michalstutzmann/setup-git-semver-release@v3.1.0
   with:
-    version: 'v3.0.0'
+    version: 'v3.1.0'
 ```
 
 ## Contributing
 
 Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for development and contribution guidelines.
+
+## License
+
+[Apache License 2.0](LICENSE)
